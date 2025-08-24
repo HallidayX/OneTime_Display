@@ -1,0 +1,120 @@
+<#定期的-------------------------------------------------------------------------------------------------------------------------------
+using { /Fortnite.com/Devices }
+using { /Verse.org/Simulation }
+using { /Verse.org/Native }
+
+OneTimeEvent_Timer := class(creative_device):
+ 
+    @editable
+    Billboard : billboard_device = billboard_device{}
+
+    # Helper function to pad single digits with zero
+    Pad2Digits(Number : int) : string =
+        if (Number < 10):
+            "0{Number}"
+        else:
+            "{Number}"
+
+    # Calculate seconds until next 3-hour interval starting from 8/9 01:00 JST
+    GetSecondsUntilNextInterval(CurrentTime : float) : int =
+        # Convert current time to int and get seconds since epoch
+        if (TimeInt := Int[CurrentTime]):
+            # Calculate seconds since 8/9 01:00 JST (reference point)
+            ReferenceTime := 1754668800.0  # 8/9 01:00 JST in epoch seconds
+            if (SecondsSinceReference := TimeInt - Int[ReferenceTime]):
+                # Calculate seconds until next 1-hour interval (10800 seconds)
+                if (SecondsUntilNext := 3600 - Mod[SecondsSinceReference, 3600]):
+                    return SecondsUntilNext
+        return 0
+
+    # Main countdown loop
+    StartInfiniteCountdown()<suspends>:void =
+        EndTime := 1755421800.0
+        loop:
+            # Get current JST time
+            var CurrentTime : float = GetSecondsSinceEpoch()
+
+            # 8/13 07:10以降なら"EVENT ENDED"表示して終了
+            if (CurrentTime >= EndTime):
+                Billboard.SetText(StringToMessage(""))
+                return  # 関数自体を終了
+            
+            var RemainingSeconds : int = 0
+            loop:
+                # 再度現在時刻を取得
+                CurrentTimeInner := GetSecondsSinceEpoch()
+
+                # イベント終了時刻チェック
+                if (CurrentTimeInner >= EndTime):
+                    Billboard.SetText(StringToMessage(""))
+                    return  # 関数自体を終了
+ 
+                set RemainingSeconds = GetSecondsUntilNextInterval(CurrentTimeInner)
+
+                # Calculate hours, minutes, seconds
+                if (Hours := Quotient[RemainingSeconds, 3600], Rem := Mod[RemainingSeconds, 3600]):
+                    if (Minutes := Quotient[Rem, 60], Seconds := Mod[Rem, 60]):
+                        TimeString := "EVENT IN \n{Pad2Digits(Hours)}:{Pad2Digits(Minutes)}:{Pad2Digits(Seconds)}"
+                        Billboard.SetText(StringToMessage(TimeString))
+                        Print("SETTEXT")
+
+                Sleep(1.0)
+                if (RemainingSeconds <= 0):
+                    break
+ 
+    OnBegin<override>()<suspends>:void =
+        StartInfiniteCountdown()#>
+
+#一度だけ---------------------------------------------------------------------------------------------------------------------------------------------------
+using { /Fortnite.com/Devices }
+using { /Verse.org/Simulation }
+using { /Verse.org/Native }
+
+CountdownTimer := class(creative_device):
+ 
+    @editable
+    Billboard : billboard_device = billboard_device{}
+
+    # Target epoch time
+    TargetTime : float = 1755421200.0
+
+    # Helper function to pad single digits with zero
+    Pad2Digits(Number : int) : string =
+        if (Number < 10):
+            "0{Number}"
+        else:
+            "{Number}"
+
+    # Main countdown loop
+    StartCountdown()<suspends>:void =
+        loop:
+            # Get current time
+            CurrentTime := GetSecondsSinceEpoch()
+            
+            # Calculate remaining seconds
+                RemainingSecondsFloat := TargetTime - CurrentTime
+                if(RemainingSeconds := Int[RemainingSecondsFloat]):
+                    
+                    # Check if countdown is finished
+                    if (RemainingSeconds <= 0):
+                        # Do nothing when time is up
+                        break
+                    
+                    # Calculate days, hours, minutes, seconds
+                    if (Days := Quotient[RemainingSeconds, 86400], RemAfterDays := Mod[RemainingSeconds, 86400]):
+                        if (Hours := Quotient[RemAfterDays, 3600], RemAfterHours := Mod[RemAfterDays, 3600]):
+                            if (Minutes := Quotient[RemAfterHours, 60], Seconds := Mod[RemAfterHours, 60]):
+                                # Format time string
+                                var TimeString : string = ""
+                                if (Days > 0):
+                                    set TimeString = "EVENT IN \n{Days}:{Pad2Digits(Hours)}:{Pad2Digits(Minutes)}:{Pad2Digits(Seconds)}"
+                                else:
+                                    set TimeString = "EVENT IN \n{Pad2Digits(Hours)}:{Pad2Digits(Minutes)}:{Pad2Digits(Seconds)}"
+                                
+                                Billboard.SetText(StringToMessage(TimeString))
+                
+                # Wait 1 second before next update
+                Sleep(1.0)
+ 
+    OnBegin<override>()<suspends>:void =
+        StartCountdown()
